@@ -442,6 +442,25 @@ final class PopupController: NSObject {
                 action("New Note", "⌘N") { [weak self] in self?.newNote() },
             ]),
         ]
+        // The preview has read the selected item's text and found the files it names.
+        if row == table.selectedRow {
+            if let file = preview.shownFile {
+                sections.append(ActionSection(title: (file as NSString).lastPathComponent, actions: [
+                    action("Paste File Contents", "") { [weak self] in self?.pasteContents(of: file, from: item.id) },
+                    action("Open File", "") { [weak self] in self?.close(); NSWorkspace.shared.open(URL(fileURLWithPath: file)) },
+                    action("Show in Finder", "") { [weak self] in
+                        self?.close()
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: file)])
+                    },
+                ]))
+            }
+            let others = preview.mentionedFiles.filter { $0 != preview.shownFile }
+            if !others.isEmpty {
+                sections.append(ActionSection(title: "View a File It Names", actions: others.map { file in
+                    action((file as NSString).abbreviatingWithTildeInPath, "") { [weak self] in self?.viewFile(file) }
+                }))
+            }
+        }
         if item.kind == .files {
             // The preview has loaded the selected item's paths.
             guard row == table.selectedRow, preview.filePaths.count > 1 else { return sections }
@@ -456,6 +475,19 @@ final class PopupController: NSObject {
             }))
         }
         return sections
+    }
+
+    /// Shows a file the selected text names in the preview, opening the preview if it is hidden.
+    private func viewFile(_ path: String) {
+        if previewMode == .hidden { setPreviewMode(.beside) }
+        preview.showFile(path)
+    }
+
+    /// Pastes a text file's contents, as read now; beeps for a file that is not text.
+    private func pasteContents(of path: String, from id: Int64) {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return NSSound.beep() }
+        close()
+        Paster.paste(text: text, from: id)
     }
 
     private func pasteFiles(_ paths: [String], ofRow row: Int) {

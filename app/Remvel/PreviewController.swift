@@ -36,6 +36,10 @@ final class PreviewController: NSObject {
     private let fileGrid = FileGrid()
     /// Paths of the shown files item, once loaded; the action panel offers each one.
     private(set) var filePaths: [String] = []
+    /// The file a short text item names ("~/work/brief.md"), shown in its place; nil otherwise.
+    private(set) var shownFile: String?
+    /// Files on this Mac that the shown text names, for the action panel.
+    private(set) var mentionedFiles: [String] = []
     /// A tile of the file grid was clicked.
     var onPickFile: ((String) -> Void)? {
         get { fileGrid.onPick }
@@ -205,9 +209,12 @@ final class PreviewController: NSObject {
         fileView.previewItem = nil
         fileGrid.paths = []
         filePaths = []
+        shownFile = nil
+        mentionedFiles = []
         linkFetch?.cancel()
         linkFetch = nil
         meta.stringValue = newItem.map(Self.describe) ?? ""
+        meta.lineBreakMode = .byTruncatingTail
         meta.toolTip = newItem.map(Self.fullDates)
         kindLabel.stringValue = newItem.map { Kinds.info($0.kind).name } ?? ""
 
@@ -383,6 +390,28 @@ final class PreviewController: NSObject {
         }
     }
 
+    /// Quick Look of a file the text names, in place of the text: the file as it is now, not as copied.
+    func showFile(_ path: String) {
+        guard let item, item.kind != .files, item.kind != .image else { return }
+        shownFile = path
+        textScroll.isHidden = true
+        linkView.isHidden = true
+        caption.isHidden = true
+        urlLabel.isHidden = true
+        fileView.isHidden = false
+        fileView.previewItem = URL(fileURLWithPath: path) as NSURL
+        kindLabel.stringValue = "File"
+        // The path leads: the item's own counts describe the path text, not the file.
+        var parts = [(path as NSString).abbreviatingWithTildeInPath]
+        if let modified = try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date {
+            parts.append("modified \(Self.shortDate.string(from: modified))")
+        }
+        if let app = item.app { parts.append("copied in \(SourceApps.name(app))") }
+        meta.stringValue = parts.joined(separator: " · ")
+        // The file name and time sit at the end of a long path.
+        meta.lineBreakMode = .byTruncatingMiddle
+    }
+
     @objc private func didScroll() {
         let visible = textScroll.documentVisibleRect
         let height = textView.frame.height
@@ -400,6 +429,12 @@ final class PreviewController: NSObject {
             guard let self, gen == self.generation else { return }
             self.loadingChunk = false
             guard case .success(let chunk) = result, !chunk.isEmpty else { return }
+            if offset == 0 {
+                self.mentionedFiles = LocalPaths.files(in: chunk)
+                if let file = LocalPaths.file(namedBy: chunk) {
+                    return self.showFile(file)
+                }
+            }
             self.nextOffset = offset + Int64(chunk.utf8.count)
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = 4

@@ -34,11 +34,20 @@ struct Snapshot {
             renderTabs()
             return
         }
+        let brief = Self.dataDirectory!.appending(path: "brief-delivered.md")
+        try? "# hk 7282 — standing m1 Aside runner\n\n## Rules\n- One aside browser session at a time.\n- Read-only toward accounts.\n\n## First job: tv-run2\nRun this as one `aside exec --effort high` task.\n"
+            .write(to: brief, atomically: true, encoding: .utf8)
         Core.shared.run({ store in
-            if store.count() == 0 { try Self.fill(store) }
+            if store.count() == 0 {
+                try Self.fill(store)
+                _ = try store.ingest(capture: Capture(
+                    reps: [Rep(uti: NSPasteboard.PasteboardType.string.rawValue, data: Data("cat \(brief.path)".utf8))],
+                    app: "com.apple.Terminal", derivedText: nil, thumbnailPng: nil, title: nil, copiedAt: Date().unixMillis
+                ))
+            }
         }) { result in
             if case .failure(let error) = result { fatalError("Snapshot data: \(error)") }
-            let query = ["search": "#image rvl", "link": "#link", "large": "#image", "files": "#files"][state] ?? ""
+            let query = ["search": "#image rvl", "path": "brief-delivered", "link": "#link", "large": "#image", "files": "#files"][state] ?? ""
             let queueRows = state == "queue" ? [7, 1, 4] : []
             popup.prepareSnapshot(query: query, expanded: state == "expanded", previewMode: state == "large" ? .large : state == "list" ? .hidden : .beside,
                                   actions: state == "actions", queueRows: queueRows) { view in

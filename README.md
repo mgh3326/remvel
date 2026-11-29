@@ -64,6 +64,8 @@ Filter with the filter button next to the search field, or type `#note` `#link` 
 
 Notes take the place of a scratch note in another app: ⌘E opens a copy in a small editor to fix it up, ⌘N (or New Note in the menu bar) starts an empty one. A note saves as you type, is searched and pasted like any copy, and is never trimmed; ⌘⏎ in the editor pastes it into the app you were in. A note left empty is deleted.
 
+A copied path to a file on this Mac (`~/work/inbox/brief.md`, or `cat /Users/…/brief.md` from a terminal) previews as the file itself, as it is now, so there is no need to `cat` it; ⌘K pastes its contents, opens it or shows it in Finder. For longer text, ⌘K lists the files it names and shows the one you pick in the preview.
+
 Search also finds words inside copied images: Remvel reads them on your Mac with Apple's Vision framework, in a separate short-lived process so the app itself stays small. ⇧⏎ on an image pastes its text.
 
 The Shortcuts app lists Remvel's actions (search, recent items, get text, copy, open), which Spotlight and Siri can run too.
