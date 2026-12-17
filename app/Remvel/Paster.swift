@@ -37,9 +37,7 @@ enum Paster {
 
     /// Pastes text made from item `id`, e.g. by a transform; the item counts as used.
     static func paste(text: String, from id: Int64) {
-        let now = Date().unixMillis
-        Core.shared.perform("touch", { try $0.touch(id: id, at: now) })
-        write([Rep(uti: NSPasteboard.PasteboardType.string.rawValue, data: Data(text.utf8))])
+        copy(text: text, from: id)
         guard AXIsProcessTrusted() else {
             Onboarding.shared.show()
             return
@@ -57,6 +55,13 @@ enum Paster {
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: postCommandV)
+    }
+
+    /// Puts text made from item `id` on the pasteboard without pasting; the item counts as used.
+    static func copy(text: String, from id: Int64) {
+        let now = Date().unixMillis
+        Core.shared.perform("touch", { try $0.touch(id: id, at: now) })
+        write([Rep(uti: NSPasteboard.PasteboardType.string.rawValue, data: Data(text.utf8))])
     }
 
     /// Puts one item on the pasteboard without pasting, for Shortcuts.

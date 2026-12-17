@@ -57,6 +57,8 @@ final class PreviewController: NSObject {
     private let meta = NSTextField(labelWithString: "")
 
     private var item: ItemSummary?
+    /// The preview found the file the item names and shows it in place of the item's text.
+    var onFileShown: (() -> Void)?
     private var nextOffset: Int64 = 0
     private var loadingChunk = false
     private var generation = 0
@@ -420,6 +422,7 @@ final class PreviewController: NSObject {
         meta.stringValue = parts.joined(separator: " · ")
         // The file name and time sit at the end of a long path.
         meta.lineBreakMode = .byTruncatingMiddle
+        onFileShown?()
     }
 
     @objc private func didScroll() {

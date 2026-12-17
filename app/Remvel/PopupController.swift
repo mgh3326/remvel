@@ -15,6 +15,7 @@ private final class Panel: NSPanel {
     /// ⌘N opens an empty note; ⌘E edits the selected note, or the selected copy's text as a new note.
     var onNewNote: (() -> Void)?
     var onEditNote: (() -> Void)?
+    var onCopyFileContents: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
 
@@ -78,6 +79,10 @@ private final class Panel: NSPanel {
         }
         if flags == .command, key == "e" {
             onEditNote?()
+            return true
+        }
+        if flags == [.command, .shift], key == "c" {
+            onCopyFileContents?()
             return true
         }
         return super.performKeyEquivalent(with: event)
@@ -183,6 +188,8 @@ final class PopupController: NSObject {
         panel.onDeleteItem = { [weak self] in self.map { $0.delete(row: $0.table.selectedRow) } }
         panel.onNewNote = { [weak self] in self?.newNote() }
         panel.onEditNote = { [weak self] in self.map { $0.editNote(row: $0.table.selectedRow) } }
+        panel.onCopyFileContents = { [weak self] in self?.copySelectedFileContents() }
+        preview.onFileShown = { [weak self] in self?.updateFooter() }
         panel.onToggleLargePreview = { [weak self] in self.map { $0.setPreviewMode($0.previewMode.next) } }
         preview.onPickFile = { [weak self] path in self?.pasteFiles([path], ofRow: self?.table.selectedRow ?? -1) }
         sidebar.onSelect = { [weak self] filter in self?.model.filter = filter }
@@ -451,6 +458,7 @@ final class PopupController: NSObject {
             if let file = preview.shownFile {
                 sections.append(ActionSection(title: (file as NSString).lastPathComponent, actions: [
                     action("Paste File Contents", "") { [weak self] in self?.pasteContents(of: file, from: item.id) },
+                    action("Copy File Contents", "⇧⌘C") { [weak self] in self?.copyContents(of: file, from: item.id) },
                     action("Open File", "") { [weak self] in self?.close(); NSWorkspace.shared.open(URL(fileURLWithPath: file)) },
                     action("Show in Finder", "") { [weak self] in
                         self?.close()
@@ -492,6 +500,27 @@ final class PopupController: NSObject {
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return NSSound.beep() }
         close()
         Paster.paste(text: text, from: id)
+    }
+
+    /// `pbcopy < file`: the file's text on the clipboard, for the file the preview shows.
+    private func copyContents(of path: String, from id: Int64) {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return NSSound.beep() }
+        close()
+        Paster.copy(text: text, from: id)
+    }
+
+    /// ⇧⌘C on a row that names one file, previewed or not.
+    private func copySelectedFileContents() {
+        guard let item = model.summary(at: table.selectedRow), item.kind != .files, item.kind != .image else {
+            return NSSound.beep()
+        }
+        if let file = preview.shownFile { return copyContents(of: file, from: item.id) }
+        // List only: the preview has not read the row, so look for the file here.
+        Core.shared.run({ try $0.previewText(id: item.id, byteOffset: 0, maxBytes: PreviewController.chunkBytes) }) {
+            [weak self] result in
+            guard case .success(let text) = result, let file = LocalPaths.file(namedBy: text) else { return NSSound.beep() }
+            self?.copyContents(of: file, from: item.id)
+        }
     }
 
     private func pasteFiles(_ paths: [String], ofRow row: Int) {
@@ -887,7 +916,9 @@ final class PopupController: NSObject {
                 // The list-only popup is narrow; ⌘K lists the rest.
                 hints = Array(hints.prefix(2)) + [("⌘E", "Note"), ("⌘K", "Actions"), ("⌘Y", "Preview")]
             } else {
-                hints += [("⌘1–9", "Paste row"), ("⌘-click", "Queue"), edit, ("⌘N", "New note"), ("⌘K", "Actions"),
+                // A previewed file takes the quick-paste hint's place: ⇧⌘C is what that row is for.
+                let first = preview.shownFile == nil ? ("⌘1–9", "Paste row") : ("⇧⌘C", "Copy file")
+                hints += [first, ("⌘-click", "Queue"), edit, ("⌘N", "New note"), ("⌘K", "Actions"),
                           ("⌘Y", Self.nextModeHint[previewMode.next]!)]
             }
         }
