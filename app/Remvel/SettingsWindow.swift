@@ -176,8 +176,8 @@ private struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
+        // The form scrolls; at its full height the window ran off the bottom of the screen.
+        .frame(width: 480, height: min(720, (NSScreen.main?.visibleFrame.height ?? 800) - 80))
         // Back from System Settings, where Login Items are allowed.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in readLoginStatus() }
     }
