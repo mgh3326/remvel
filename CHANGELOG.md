@@ -4,6 +4,8 @@ Each version's section becomes its GitHub release notes and is shown in Remvel's
 
 ## 0.4.0
 
+- Fixed: Remvel could use a full CPU core in the background, reloading image thumbnails in a loop while macOS was short of memory.
+- Settings → Launch at login says when macOS is waiting for you to allow Remvel in Login Items, with a button to open them.
 - A copied path to a file on this Mac (or `cat <path>` copied from a terminal) previews as that file, read when you look, instead of the bare path; ⌘K pastes its contents, opens it or shows it in Finder. ⌘K on longer text lists the files it names and previews the one you pick.
 - Notes: ⌘E in the popup opens the selected copy's text in a small editor, ⌘N (or New Note in the menu bar) an empty one. Notes save as you type, show with a note icon, are found by search and `#note`, paste like copies and are never trimmed. ⌘⏎ in the editor pastes the note into the app you were in; a note left empty is deleted.
 - Settings → Windows: ⌃⌥⇧←/→ and ⌃⌥⇧1–9 send the focused window to another desktop, ⌃⌥⌘←/→ to another display, keeping its place on the screen. Off by default.

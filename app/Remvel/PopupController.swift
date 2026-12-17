@@ -136,7 +136,11 @@ final class PopupController: NSObject {
     /// or else `row`. Set by pinning and deleting so the selection does not jump to the top.
     private var reselect: (id: Int64?, row: Int)?
     /// Image rows show their thumbnail and the start of their recognized text, loaded once per item.
-    private let rowImages = NSCache<NSNumber, RowImage>()
+    /// Not an NSCache: under memory pressure it dropped entries as fast as they arrived, and each arrival
+    /// reloads its row, which asked for the image again, round and round at full CPU.
+    private var rowImages: [Int64: RowImage] = [:]
+    /// Far more rows than fit on screen, so emptying the cache at this size reloads each visible row once.
+    private static let maxRowImages = 500
     private var loadingRowImages: Set<Int64> = []
     /// Cached without text: recognition may have finished since, so they are read again after a reload.
     private var unreadRowImages: Set<Int64> = []
@@ -924,7 +928,7 @@ final class PopupController: NSObject {
 
     /// The cached thumbnail and text, fetching them when missing or stale; the row reloads once they arrive.
     private func rowImage(for id: Int64) -> RowImage? {
-        let cached = rowImages.object(forKey: NSNumber(value: id))
+        let cached = rowImages[id]
         guard cached == nil || staleRowImages.contains(id), loadingRowImages.insert(id).inserted else { return cached }
         staleRowImages.remove(id)
         Core.shared.run({ store in (try store.thumbnail(id: id), try store.recognizedText(id: id)) }) { [weak self] result in
@@ -933,7 +937,8 @@ final class PopupController: NSObject {
             guard case .success(let (png, text)) = result else { return }
             let words = text?.split(whereSeparator: \.isWhitespace).prefix(30).joined(separator: " ") ?? ""
             let image = RowImage(thumbnail: png.flatMap(NSImage.init(data:)) ?? cached?.thumbnail, text: words)
-            rowImages.setObject(image, forKey: NSNumber(value: id))
+            if rowImages.count >= Self.maxRowImages { rowImages.removeAll() }
+            rowImages[id] = image
             if words.isEmpty { unreadRowImages.insert(id) } else { unreadRowImages.remove(id) }
             let visible = table.rows(in: table.visibleRect)
             let rows = IndexSet((visible.location ..< NSMaxRange(visible)).filter { self.model.summary(at: $0)?.id == id })

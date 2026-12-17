@@ -28,7 +28,9 @@ final class SettingsWindow {
 private struct SettingsView: View {
     @ObservedObject private var settings = Settings.shared
     @ObservedObject private var windows = WindowMover.shared
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchAtLogin = SMAppService.mainApp.status != .notRegistered
+    /// Registered but not allowed: macOS lists Remvel in Login Items and leaves it off until the user turns it on.
+    @State private var loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var selectedApp: String?
     @State private var safariReadable = HistoryImport.safariReadable
 
@@ -68,9 +70,18 @@ private struct SettingsView: View {
                             }
                         } catch {
                             Log.app.error("launch at login failed: \(String(describing: error), privacy: .public)")
-                            launchAtLogin = SMAppService.mainApp.status == .enabled
                         }
+                        readLoginStatus()
                     }
+                if loginNeedsApproval {
+                    HStack {
+                        Text("Turn Remvel on in Login Items to open it at login.")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+                        Button("Check Again") { readLoginStatus() }
+                    }
+                }
             }
             Section {
                 Toggle("Send windows to other desktops and displays", isOn: $settings.windowShortcuts)
@@ -167,6 +178,14 @@ private struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+        // Back from System Settings, where Login Items are allowed.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in readLoginStatus() }
+    }
+
+    private func readLoginStatus() {
+        let status = SMAppService.mainApp.status
+        launchAtLogin = status != .notRegistered
+        loginNeedsApproval = status == .requiresApproval
     }
 
     private func addApp() {
