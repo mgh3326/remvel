@@ -178,10 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func updateAction() {
         let updater = Updater.shared
-        if let release = updater.available {
-            updater.offer(release)
-            return
-        }
+        // Always ask GitHub again: each nightly replaces the last one's zip, so a release found hours ago
+        // may no longer download.
         updater.check { release in
             if let release {
                 updater.offer(release)

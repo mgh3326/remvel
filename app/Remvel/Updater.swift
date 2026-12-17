@@ -103,9 +103,12 @@ final class Updater {
         guard !installing else { return }
         installing = true
         onChange?()
-        URLSession.shared.downloadTask(with: release.url) { [weak self] zip, _, error in
+        URLSession.shared.downloadTask(with: release.url) { [weak self] zip, response, error in
             let result = Result { () -> URL in
                 guard let zip else { throw UpdateError("Download failed: \(error?.localizedDescription ?? "no data")") }
+                if let status = (response as? HTTPURLResponse)?.statusCode, status != 200 {
+                    throw UpdateError("Download failed (HTTP \(status)). A newer build may have replaced it; choose the update in the menu again.")
+                }
                 return try Self.unpackAndVerify(zip)
             }
             DispatchQueue.main.async {

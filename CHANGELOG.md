@@ -4,6 +4,7 @@ Each version's section becomes its GitHub release notes and is shown in Remvel's
 
 ## 0.4.0
 
+- Fixed: updating could fail with "The download is not a Remvel build" when a newer nightly had replaced the one Remvel found earlier. The update menu now checks GitHub again before installing.
 - Fixed: Remvel could use a full CPU core in the background, reloading image thumbnails in a loop while macOS was short of memory.
 - Settings → Launch at login says when macOS is waiting for you to allow Remvel in Login Items, with a button to open them.
 - A copied path to a file on this Mac (or `cat <path>` copied from a terminal) previews as that file, read when you look, instead of the bare path; ⌘K pastes its contents, opens it or shows it in Finder. ⌘K on longer text lists the files it names and previews the one you pick.
