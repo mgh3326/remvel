@@ -8,6 +8,8 @@ import Quartz
 /// Nothing in here may change the panel's size: every label truncates and the image only scales down.
 final class PreviewController: NSObject {
     static let chunkBytes: Int64 = 64 * 1024
+    /// A file named by a copied path is read whole up to this size, and its start shown beyond it.
+    static let fileTextBytes = 512 * 1024
     static let imageMaxPixels = 1600
 
     let view = NSView()
@@ -394,15 +396,23 @@ final class PreviewController: NSObject {
     func showFile(_ path: String) {
         guard let item, item.kind != .files, item.kind != .image else { return }
         shownFile = path
-        textScroll.isHidden = true
         linkView.isHidden = true
         caption.isHidden = true
         urlLabel.isHidden = true
-        fileView.isHidden = false
-        fileView.previewItem = URL(fileURLWithPath: path) as NSURL
+        // Quick Look shows a blank page for text it has no type for (.env, Makefile, a log), so text is shown as text.
+        let text = LocalPaths.text(of: path, maxBytes: Self.fileTextBytes)
+        textScroll.isHidden = text == nil
+        fileView.isHidden = text != nil
+        if let text {
+            setText(text.string)
+            textView.scrollToBeginningOfDocument(nil)
+        } else {
+            fileView.previewItem = URL(fileURLWithPath: path) as NSURL
+        }
         kindLabel.stringValue = "File"
         // The path leads: the item's own counts describe the path text, not the file.
         var parts = [(path as NSString).abbreviatingWithTildeInPath]
+        if text?.truncated == true { parts.append("first \(Self.fileTextBytes / 1024) KB") }
         if let modified = try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date {
             parts.append("modified \(Self.shortDate.string(from: modified))")
         }
@@ -421,7 +431,7 @@ final class PreviewController: NSObject {
     }
 
     private func loadNextChunk() {
-        guard let item, !loadingChunk, nextOffset < item.textBytes else { return }
+        guard let item, shownFile == nil, !loadingChunk, nextOffset < item.textBytes else { return }
         loadingChunk = true
         let gen = generation
         let offset = nextOffset
@@ -436,14 +446,22 @@ final class PreviewController: NSObject {
                 }
             }
             self.nextOffset = offset + Int64(chunk.utf8.count)
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = 4
-            self.textView.textStorage?.append(NSAttributedString(string: chunk, attributes: [
-                .font: self.textView.font as Any,
-                .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: paragraph,
-            ]))
+            self.textView.textStorage?.append(self.styled(chunk))
         }
+    }
+
+    private func setText(_ text: String) {
+        textView.textStorage?.setAttributedString(styled(text))
+    }
+
+    private func styled(_ text: String) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 4
+        return NSAttributedString(string: text, attributes: [
+            .font: textView.font as Any,
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: paragraph,
+        ])
     }
 
     private func loadImage(_ id: Int64) {

@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// Paths to files on this Mac written in copied text: a path copied from a terminal, or the files an
 /// agent's report names. The preview shows such a file in place of the bare path, as `cat` would.
@@ -44,6 +45,25 @@ enum LocalPaths {
         guard parts.count > 2, parts[0] == "Users" else { return nil }
         let here = NSHomeDirectory() + "/" + parts.dropFirst(2).joined(separator: "/")
         return isFile(here) ? here : nil
+    }
+
+    /// The file's start as text, or nil when it is not plain text: binary (a NUL byte, not UTF-8) or a type
+    /// Quick Look draws better than its source (HTML, RTF, SVG, PDF).
+    static func text(of path: String, maxBytes: Int) -> (string: String, truncated: Bool)? {
+        let url = URL(fileURLWithPath: path)
+        if let type = UTType(filenameExtension: url.pathExtension),
+           [.html, .rtf, .svg, .pdf, .image].contains(where: type.conforms(to:)) { return nil }
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard var data = try? handle.read(upToCount: maxBytes + 1) else { return nil }
+        let truncated = data.count > maxBytes
+        if truncated {
+            data = data.prefix(maxBytes)
+            // Cut at a line end, never inside a UTF-8 sequence.
+            if let newline = data.lastIndex(of: 0x0A) { data = data.prefix(through: newline) }
+        }
+        guard !data.contains(0), let string = String(data: data, encoding: .utf8) else { return nil }
+        return (string, truncated)
     }
 
     private static func isFile(_ path: String) -> Bool {
