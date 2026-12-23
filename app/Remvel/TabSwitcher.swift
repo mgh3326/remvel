@@ -1,9 +1,11 @@
 import AppKit
 
-private final class TabPanel: NSPanel {
+/// The window of a searchable list, with the keys its search field would otherwise swallow.
+final class ListPanel: NSPanel {
     var onTogglePreview: (() -> Void)?
-    var onCloseTab: (() -> Void)?
-    var onOpenIn: (() -> Void)?
+    var onDelete: (() -> Void)?
+    var onCommandReturn: (() -> Void)?
+    var onReload: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
 
@@ -12,7 +14,7 @@ private final class TabPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, event.keyCode == 51,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .option {
-            onCloseTab?()
+            onDelete?()
             return
         }
         super.sendEvent(event)
@@ -33,12 +35,16 @@ private final class TabPanel: NSPanel {
             }
         }
         if flags == .command, event.keyCode == 36 || event.keyCode == 76 { // ⌘⏎, ⌘enter
-            onOpenIn?()
+            onCommandReturn?()
             return true
         }
         // keyCode 16 is Y on a US layout, so ⌘Y works while typing Korean too.
         if flags == .command, event.keyCode == 16 {
             onTogglePreview?()
+            return true
+        }
+        if flags == .command, event.keyCode == 15, let onReload { // ⌘R
+            onReload()
             return true
         }
         return super.performKeyEquivalent(with: event)
@@ -81,7 +87,7 @@ final class TabSwitcher: NSObject {
         case notAsked, denied, silent
     }
 
-    private let panel = TabPanel(
+    private let panel = ListPanel(
         contentRect: NSRect(origin: .zero, size: TabSwitcher.size),
         styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
         backing: .buffered,
@@ -524,7 +530,7 @@ final class TabSwitcher: NSObject {
     }
 
     /// "12s", "24m", "11h", "3d", "5w": short enough for a column.
-    private static func ago(_ millis: Int64) -> String {
+    static func ago(_ millis: Int64) -> String {
         let seconds = max(0, Int(Date().timeIntervalSince(Date(unixMillis: millis))))
         switch seconds {
         case ..<60: return "\(seconds)s"
@@ -712,8 +718,8 @@ final class TabSwitcher: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
         panel.onTogglePreview = { [weak self] in self?.togglePreview() }
-        panel.onCloseTab = { [weak self] in self?.closeSelected() }
-        panel.onOpenIn = { [weak self] in self.map { $0.toggleOpenIn($0.table.selectedRow) } }
+        panel.onDelete = { [weak self] in self?.closeSelected() }
+        panel.onCommandReturn = { [weak self] in self.map { $0.toggleOpenIn($0.table.selectedRow) } }
 
         let background = NSVisualEffectView()
         background.material = .popover

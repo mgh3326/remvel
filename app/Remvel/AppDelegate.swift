@@ -6,11 +6,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = Settings.shared
     private lazy var popup = PopupController()
     private lazy var tabs = TabSwitcher()
+    private lazy var changes = ChangesPanel()
     private var hotkey: Hotkey?
     private var tabsHotkey: Hotkey?
+    private var changesHotkey: Hotkey?
     private var statusItem: NSStatusItem?
     private var openItem: NSMenuItem?
     private var tabsItem: NSMenuItem?
+    private var changesItem: NSMenuItem?
     private var pauseItem: NSMenuItem?
     private var updateItem: NSMenuItem?
     private var subscriptions: Set<AnyCancellable> = []
@@ -41,6 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let ok = self?.tabsHotkey?.register(combo) ?? false
             self?.tabsItem?.title = ok ? "Browser Tabs  \(combo.label)" : "Browser Tabs  (\(combo.label) is taken)"
         }.store(in: &subscriptions)
+        changesHotkey = Hotkey { [weak self] in self?.toggleChanges() }
+        settings.$changesHotkey.sink { [weak self] combo in
+            let ok = self?.changesHotkey?.register(combo) ?? false
+            self?.changesItem?.title = ok ? "Changes  \(combo.label)" : "Changes  (\(combo.label) is taken)"
+        }.store(in: &subscriptions)
         settings.$rememberTabs.sink { TabMemory.shared.setEnabled($0) }.store(in: &subscriptions)
         settings.$windowShortcuts.sink { WindowMover.shared.setEnabled($0) }.store(in: &subscriptions)
         settings.$showInDock.sink { show in
@@ -53,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsWindow.shared.onHotkeyRecording = { [weak self] recording in
             self?.hotkey?.register(recording ? nil : self?.settings.hotkey)
             self?.tabsHotkey?.register(recording ? nil : self?.settings.tabsHotkey)
+            self?.changesHotkey?.register(recording ? nil : self?.settings.changesHotkey)
         }
         popup.onHop = { [weak self] query, topLeft in self?.tabs.show(query: query, at: topLeft) }
         tabs.onHop = { [weak self] query in
@@ -60,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             popup.show(query: query, at: tabs.topLeft)
         }
         tabs.placement = { [weak self] size in self?.popup.origin(for: size) ?? .zero }
+        changes.placement = { [weak self] size in self?.popup.origin(for: size) ?? .zero }
 
         popup.statusItemFrame = { [weak self] in
             guard let button = self?.statusItem?.button, let window = button.window else { return nil }
@@ -129,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         openItem = menu.addItem(withTitle: "Open Remvel", action: #selector(togglePopup), keyEquivalent: "")
         tabsItem = menu.addItem(withTitle: "Browser Tabs", action: #selector(toggleTabs), keyEquivalent: "")
+        changesItem = menu.addItem(withTitle: "Changes", action: #selector(toggleChanges), keyEquivalent: "")
         menu.addItem(withTitle: "New Note", action: #selector(newNote), keyEquivalent: "")
         pauseItem = menu.addItem(withTitle: "Pause Recording", action: #selector(togglePause), keyEquivalent: "")
         menu.addItem(.separator())
@@ -166,6 +177,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             tabs.toggle()
         }
+    }
+
+    @objc private func toggleChanges() {
+        if popup.isVisible { popup.toggle() }
+        if tabs.isVisible { tabs.close() }
+        changes.toggle()
     }
 
     @objc private func newNote() {

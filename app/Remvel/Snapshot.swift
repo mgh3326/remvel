@@ -3,7 +3,7 @@ import AppKit
 /// Renders the popup offscreen to a PNG with synthetic history, for reviewing the UI
 /// without opening a window or touching the user's data. Not part of normal use.
 ///
-///     Remvel --snapshot out.png --data-dir /tmp/remvel-snap [--state default|search|queue|expanded|link|large|files|actions|list] [--dark]
+///     Remvel --snapshot out.png --data-dir /tmp/remvel-snap [--state default|search|queue|expanded|link|large|files|actions|list|tabs|changes] [--dark]
 struct Snapshot {
     let output: URL
     let state: String
@@ -34,6 +34,10 @@ struct Snapshot {
             renderTabs()
             return
         }
+        if state == "changes" {
+            renderChanges()
+            return
+        }
         let brief = Self.dataDirectory!.appending(path: "brief-delivered.md")
         try? "# hk 7282 — standing m1 Aside runner\n\n## Rules\n- One aside browser session at a time.\n- Read-only toward accounts.\n\n## First job: tv-run2\nRun this as one `aside exec --effort high` task.\n"
             .write(to: brief, atomically: true, encoding: .utf8)
@@ -56,6 +60,45 @@ struct Snapshot {
                 try! rep.representation(using: .png, properties: [:])!.write(to: output)
                 NSApp.terminate(nil)
             }
+        }
+    }
+
+    private static let changesPanel = ChangesPanel()
+
+    /// What the data directory holds, or samples when it holds no changes.
+    private func renderChanges() {
+        func change(_ repo: String, _ number: Int64?, _ state: ChangeState, _ author: String, _ title: String, hours: Double,
+                    added: Int64, deleted: Int64, mine: Bool = false, bot: Bool = false, body: String = "", paths: [String] = [],
+                    pointers: [PointerMove] = [], reasons: [String] = []) -> ListedChange {
+            let id = "example/\(repo)" + (number.map { "#\($0)" } ?? "@\(title)")
+            return ListedChange(change: Change(
+                id: id, repo: "example/\(repo)", account: "me", number: number, state: state, draft: false, head: "a1b2c3", author: author,
+                mine: mine, bot: bot, at: Date(timeIntervalSinceNow: -hours * 3600).unixMillis, title: title, body: body,
+                url: "https://github.com/example/\(repo)", files: Int64(max(paths.count, 1)), added: added, deleted: deleted, paths: paths,
+                pointers: pointers, checksFailed: false
+            ), seen: false, reasons: reasons, attention: !reasons.isEmpty)
+        }
+        let parser = PointerMove(path: "vendor/parser", url: "", known: true,
+                                 gained: ["Read dates without a year", "Keep the time zone of a meeting"], lost: 3, files: 6, added: 214, deleted: 38)
+        let samples = [
+            change("calendar", nil, .pushed, "sori", "Update parser", hours: 2, added: 1, deleted: 1, paths: ["vendor/parser"],
+                   pointers: [parser], reasons: ["submodule went back"]),
+            change("shop", 214, .merged, "minho", "환불 상태를 주문별로 기록한다", hours: 5, added: 182, deleted: 21,
+                   body: "환불을 여러 번 나눠 하면 마지막 상태만 남던 문제를 고친다.", paths: ["db/migrate/20260701_add_refunds.rb", "app/models/refund.rb"],
+                   reasons: ["db/migrate/"]),
+            change("shop", 215, .open, "sori", "Show the delivery date in the cart", hours: 1, added: 64, deleted: 9),
+            change("shop", nil, .pushed, "sori", "Fix a typo in the receipt", hours: 7, added: 1, deleted: 1),
+            change("calendar", 88, .merged, "minho", "반복 일정의 마지막 날짜를 포함한다", hours: 20, added: 31, deleted: 4),
+            change("remvel", 31, .merged, "me", "Search notes", hours: 3, added: 120, deleted: 12, mine: true),
+            change("shop", 213, .open, "renovate", "Update dependency vite", hours: 30, added: 9, deleted: 9, bot: true),
+        ]
+        Self.changesPanel.prepareSnapshot(samples: samples, remarks: [samples[0].change.id: [
+            Remark(author: "reviewer", text: "<!-- severity:high -->\nThe three commits hold the leap-year fix.", path: "vendor/parser", resolved: false),
+        ]]) { view in
+            let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try! rep.representation(using: .png, properties: [:])!.write(to: output)
+            NSApp.terminate(nil)
         }
     }
 

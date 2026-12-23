@@ -88,6 +88,17 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX history_recent ON history(last_visit DESC, id DESC);",
     // 7: when each tab was last the one shown, for listing tabs latest first (tabs.rs).
     "ALTER TABLE tabs ADD COLUMN last_active INTEGER;",
+    // 8: pull requests and pushes in the user's repositories (changes.rs). `detail` is a `Change` as JSON.
+    "CREATE TABLE changes (
+         id      TEXT    PRIMARY KEY,
+         repo    TEXT    NOT NULL,
+         at      INTEGER NOT NULL,
+         open    INTEGER NOT NULL,
+         head    TEXT    NOT NULL,
+         detail  TEXT    NOT NULL,
+         seen_at INTEGER
+     );
+     CREATE INDEX changes_recent ON changes(at DESC, id DESC);",
 ];
 
 pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {

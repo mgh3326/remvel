@@ -48,6 +48,13 @@ private struct SettingsView: View {
                     Text("Search browser tabs")
                     Text("Safari and Chromium browsers (Edge, Chrome, Whale, Arc…). ⇥ in either window switches to the other.")
                 }
+                LabeledContent {
+                    ShortcutRecorder(combo: $settings.changesHotkey)
+                        .frame(width: 120, height: 24)
+                } label: {
+                    Text("Changes in your repositories")
+                    Text("Pull requests and pushes on GitHub. Choose folders under Changes below.")
+                }
                 Picker("Show popup", selection: $settings.popupPosition) {
                     ForEach(PopupPosition.allCases) { Text($0.label).tag($0) }
                 }
@@ -124,6 +131,23 @@ private struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
+                ForEach(settings.changeFolders, id: \.self) { folder in
+                    HStack {
+                        Text((folder as NSString).abbreviatingWithTildeInPath)
+                        Spacer()
+                        Button("Remove") { settings.changeFolders.removeAll { $0 == folder } }
+                    }
+                }
+                Button("Add Folder…", action: addChangeFolder)
+                TextField("Point out files in", text: list($settings.changePaths), prompt: Text("db/migrate/, config/"))
+                TextField("Point out descriptions with", text: list($settings.changePhrases), prompt: Text("Risk: high"))
+            } header: {
+                Text("Changes")
+            } footer: {
+                Text("Remvel follows the GitHub repositories checked out in these folders that you can push to. It reads them through the gh command when you open the list, and never touches the checkouts. Separate several entries with commas. Large changes, failed checks and submodules that went back are always pointed out.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle("Include nightly builds", isOn: $settings.nightlyUpdates)
             } header: {
                 Text("Updates")
@@ -186,6 +210,27 @@ private struct SettingsView: View {
         let status = SMAppService.mainApp.status
         launchAtLogin = status != .notRegistered
         loginNeedsApproval = status == .requiresApproval
+    }
+
+    /// A list edited as one line, "a, b".
+    private func list(_ values: Binding<[String]>) -> Binding<String> {
+        Binding(
+            get: { values.wrappedValue.joined(separator: ", ") },
+            set: { text in
+                let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+                values.wrappedValue = parts.map { String($0.drop { $0 == " " }) }
+            }
+        )
+    }
+
+    private func addChangeFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose folders that hold your checkouts, such as ~/work."
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls where !settings.changeFolders.contains(url.path) { settings.changeFolders.append(url.path) }
     }
 
     private func addApp() {

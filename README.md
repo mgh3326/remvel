@@ -78,6 +78,14 @@ Closed tabs stay findable. Remvel reads a browser's tabs when you use it: two se
 
 Tabs are read through AppleScript when the list opens, about half a second for a few hundred tabs. The first time, macOS asks once per browser whether Remvel may control it; until you allow it, the list shows a row that asks. Firefox has no AppleScript, so its tabs are not listed.
 
+### Look over changes
+
+⌃⌥P lists what landed in your GitHub repositories in the last seven days, pull requests and direct pushes alike, and the pull requests open there. "Worth a look" comes first: changes to files or with a description you chose to have pointed out, failed checks, a submodule that went back to an earlier commit, and more than 1,000 changed lines by someone else. Other people's work follows by author; your own, automations' and what you have seen are folded until ⏎ opens them. Beside the list are the description, what reviewers said, the files, and for a moved submodule the commits behind it. Type to search by title, author, repository, number or file.
+
+⏎ opens a pull request in [tuicr](https://tuicr.dev) (`brew install tuicr`), in cmux when you have it and your usual terminal otherwise; without tuicr, and for direct pushes, on GitHub. ⌘⏎ always opens GitHub. ⌥⌫ marks a change, or a whole group, as seen; a pull request with new commits comes back.
+
+Add the folders your checkouts are in under Settings › Changes. Remvel follows the repositories in them that you can push to, reading GitHub through the [`gh`](https://cli.github.com) command and every account signed in there when you open the list. It never fetches into a checkout or changes anything on GitHub, and what it reads stays on this Mac.
+
 ### Send windows to other desktops and displays
 
 Settings → Windows turns on shortcuts for what macOS tiling (Window → Move & Resize) does not do:

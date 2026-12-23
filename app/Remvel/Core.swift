@@ -27,6 +27,15 @@ final class Core {
         }
     }
 
+    /// For work that waits on the network. It runs beside `run`, so the lists stay quick meanwhile;
+    /// the core itself is only held for the moments it reads or writes.
+    func runLong<T>(_ work: @escaping (Remvel) throws -> T, then: @escaping (Result<T, Swift.Error>) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [store] in
+            let result = Result { try work(store) }
+            DispatchQueue.main.async { then(result) }
+        }
+    }
+
     /// For writes nobody waits on: a failure is logged as "`what` failed", and `then` runs on the
     /// main queue either way. Use this instead of `run` with a callback that drops the result.
     func perform(_ what: String, _ work: @escaping (Remvel) throws -> Void, then: (() -> Void)? = nil) {

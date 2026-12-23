@@ -61,6 +61,9 @@ struct KeyCombo: Codable, Equatable {
     /// ⌃⌥B for browser tabs; ⌃⌥Space is macOS's "next input source".
     static let tabs = KeyCombo(carbonKeyCode: kVK_ANSI_B, carbonModifiers: controlKey | optionKey, key: "B")
 
+    /// ⌃⌥P for changes, as in pull requests.
+    static let changes = KeyCombo(carbonKeyCode: kVK_ANSI_P, carbonModifiers: controlKey | optionKey, key: "P")
+
     var label: String {
         var text = ""
         if carbonModifiers & controlKey != 0 { text += "⌃" }
@@ -140,6 +143,15 @@ final class Settings: ObservableObject {
     @Published var tabsHotkey: KeyCombo {
         didSet { defaults.set(try? JSONEncoder().encode(tabsHotkey), forKey: "tabsHotkey") }
     }
+    /// Folders whose checkouts say which GitHub repositories the changes list follows; none, and it reads nothing.
+    @Published var changeFolders: [String] { didSet { defaults.set(changeFolders, forKey: "changeFolders") } }
+    /// Text in a description, and parts of a changed file's path, that put a change under "Worth a look".
+    @Published var changePhrases: [String] { didSet { defaults.set(changePhrases, forKey: "changePhrases") } }
+    @Published var changePaths: [String] { didSet { defaults.set(changePaths, forKey: "changePaths") } }
+    /// Opens the changes list.
+    @Published var changesHotkey: KeyCombo {
+        didSet { defaults.set(try? JSONEncoder().encode(changesHotkey), forKey: "changesHotkey") }
+    }
     var hasOnboarded: Bool {
         get { defaults.bool(forKey: "hasOnboarded") }
         set { defaults.set(newValue, forKey: "hasOnboarded") }
@@ -165,5 +177,10 @@ final class Settings: ObservableObject {
         importHistory = defaults.object(forKey: "importHistory") as? Bool ?? true
         tabsHotkey = defaults.data(forKey: "tabsHotkey").flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) }
             ?? .tabs
+        changeFolders = defaults.stringArray(forKey: "changeFolders") ?? []
+        changePhrases = defaults.stringArray(forKey: "changePhrases") ?? []
+        changePaths = defaults.stringArray(forKey: "changePaths") ?? ["db/migrate/", ".github/workflows/"]
+        changesHotkey = defaults.data(forKey: "changesHotkey").flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) }
+            ?? .changes
     }
 }

@@ -5,12 +5,14 @@
 //! counts and limits. Negative counts and limits read as 0. Only fuzzy scores and title
 //! indices, which come from nucleo, are `u32`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use crate::changes::{fetch, remarks};
+use crate::github::Gh;
 use crate::{
-    Capture, ClosedTab, Facets, Filter, IngestResult, ItemSummary, Rep, Result, SearchHit, Store, TabActivity, TabKey,
-    TabSeen, UTI_FILE_PATHS, Visit,
+    Capture, Change, ChangeRules, ChangeSync, ClosedTab, Facets, Filter, IngestResult, ItemSummary, ListedChange,
+    Remark, Rep, Result, SearchHit, Store, TabActivity, TabKey, TabSeen, UTI_FILE_PATHS, Visit,
 };
 
 /// The pasteboard type of Remvel's own rep for file copies: every copied path, one per line.
@@ -176,6 +178,30 @@ impl Remvel {
     /// Closed tabs matching every word of `query` in title, address or page text, newest closed first.
     pub fn closed_tabs(&self, query: String, limit: i64) -> Result<Vec<ClosedTab>> {
         self.store().closed_tabs(&query, limit)
+    }
+
+    /// Reads the repositories checked out in `folders` from GitHub and stores what landed since `since`
+    /// and what is open. Takes seconds to a minute; other calls go on meanwhile.
+    pub fn sync_changes(&self, folders: Vec<String>, since: i64, now: i64) -> Result<ChangeSync> {
+        let known = self.store().known_changes()?;
+        let folders: Vec<PathBuf> = folders.into_iter().map(PathBuf::from).collect();
+        let fetched = fetch(&Gh::find()?, &folders, since, &known)?;
+        self.store().save_changes(&fetched, now)?;
+        Ok(ChangeSync { repos: fetched.read.len() as i64, failed: fetched.failed, bots: fetched.bots })
+    }
+
+    /// Open pull requests, and what landed since `since`, holding every word of `query`; latest first.
+    pub fn changes(&self, query: String, rules: ChangeRules, since: i64) -> Result<Vec<ListedChange>> {
+        self.store().changes(&query, &rules, since)
+    }
+
+    pub fn set_changes_seen(&self, ids: Vec<String>, at: Option<i64>) -> Result<()> {
+        self.store().set_changes_seen(&ids, at)
+    }
+
+    /// What was said on a pull request, read from GitHub now.
+    pub fn remarks(&self, change: Change) -> Result<Vec<Remark>> {
+        remarks(&Gh::find()?, &change)
     }
 
     /// Returns how many items were removed.
